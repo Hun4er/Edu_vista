@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Logo from './Logo';
@@ -9,6 +9,8 @@ const Navbar = () => {
     const navigate = useNavigate();
     const [scrolled, setScrolled] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+    const profileDropdownRef = useRef(null);
 
     useEffect(() => {
         const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -17,6 +19,19 @@ const Navbar = () => {
     }, []);
 
     useEffect(() => setMobileOpen(false), [location]);
+    useEffect(() => setProfileDropdownOpen(false), [location]);
+
+    // Close dropdown when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target)) {
+                setProfileDropdownOpen(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
 
     const handleLogout = () => {
         logout();
@@ -26,10 +41,21 @@ const Navbar = () => {
     const handleRoleSwitch = () => {
         const newRole = activeRole === 'volunteer' ? 'student' : 'volunteer';
         switchRole(newRole);
-        navigate(newRole === 'volunteer' ? '/volunteer/dashboard' : '/student/dashboard');
+        setMobileOpen(false);
+        setProfileDropdownOpen(false);
+        navigate(newRole === 'volunteer' ? '/volunteer/dashboard' : '/');
     };
 
-    const isActive = (path) => location.pathname === path;
+    const isActive = (path) => {
+        // Exact match
+        if (location.pathname === path) return true;
+        // For volunteer routes, also match if current path starts with voluntary paths
+        if (path === '/volunteer/dashboard' && location.pathname.startsWith('/volunteer/dashboard')) return true;
+        if (path === '/my-colleges' && location.pathname.startsWith('/my-colleges')) return true;
+        if (path === '/volunteer/chat' && location.pathname.startsWith('/volunteer/chat')) return true;
+        if (path === '/volunteer/add-college' && (location.pathname.startsWith('/volunteer/add-college') || location.pathname.startsWith('/volunteer/edit-college'))) return true;
+        return false;
+    };
 
     const publicLinks = [
         { name: 'Home', path: '/' },
@@ -40,7 +66,7 @@ const Navbar = () => {
     ];
 
     const volunteerLinks = [
-        { name: 'Home', path: '/' },
+        { name: 'Home', path: '/volunteer/dashboard' },
         { name: 'Add College', path: '/volunteer/add-college' },
         { name: 'My Colleges', path: '/my-colleges' },
         { name: 'Chat', path: '/volunteer/chat' },
@@ -60,7 +86,7 @@ const Navbar = () => {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex items-center justify-between h-16 lg:h-18">
                     {/* Logo */}
-                    <Link to="/" className="group">
+                    <Link to={activeRole === 'volunteer' ? '/volunteer/dashboard' : '/'} className="group">
                         <Logo />
                     </Link>
 
@@ -92,25 +118,34 @@ const Navbar = () => {
                                         🔄 Switch to {activeRole === 'volunteer' ? 'Student' : 'Volunteer'}
                                     </button>
                                 )}
-                                <Link
-                                    to={user.role === 'admin' ? '/admin/dashboard' : activeRole === 'volunteer' ? '/volunteer/dashboard' : '/student/dashboard'}
-                                    className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all"
-                                >
-                                    Dashboard
-                                </Link>
-                                <div className="flex items-center gap-3 pl-3 border-l border-gray-200">
-                                    <div className="w-8 h-8 bg-gradient-to-br from-purple-600 to-purple-500 rounded-full flex items-center justify-center">
+                                <div className="flex items-center gap-3 pl-3 border-l border-gray-200 relative" ref={profileDropdownRef}>
+                                    <button
+                                        onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
+                                        className="w-8 h-8 bg-gradient-to-br from-purple-600 to-purple-500 rounded-full flex items-center justify-center hover:shadow-lg hover:scale-105 transition-all"
+                                    >
                                         <span className="text-white text-xs font-semibold">
                                             {user.name?.charAt(0).toUpperCase()}
                                         </span>
-                                    </div>
-                                    <span className="text-sm font-medium text-gray-700">{user.name}</span>
-                                    <button
-                                        onClick={handleLogout}
-                                        className="px-3 py-1.5 text-xs font-medium text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
-                                    >
-                                        Logout
                                     </button>
+                                    <span className="text-sm font-medium text-gray-700">{user.name}</span>
+
+                                    {/* Profile Dropdown */}
+                                    {profileDropdownOpen && (
+                                        <div className="absolute top-full right-0 mt-2 bg-white rounded-lg shadow-lg border border-gray-200 z-50 min-w-max">
+                                            <Link
+                                                to={user.role === 'admin' ? '/admin/dashboard' : activeRole === 'volunteer' ? '/volunteer/dashboard' : '/student/dashboard'}
+                                                className="block px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-t-lg"
+                                            >
+                                                Dashboard
+                                            </Link>
+                                            <button
+                                                onClick={handleLogout}
+                                                className="w-full text-left px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-b-lg"
+                                            >
+                                                Logout
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
                             </>
                         ) : (
@@ -182,12 +217,12 @@ const Navbar = () => {
                         <hr className="my-2 border-gray-100" />
                         {user ? (
                             <>
-                                <Link
-                                    to={user.role === 'admin' ? '/admin/dashboard' : activeRole === 'volunteer' ? '/volunteer/dashboard' : '/student/dashboard'}
-                                    className="block px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50"
+                                <button
+                                    onClick={() => navigate(user.role === 'admin' ? '/admin/dashboard' : activeRole === 'volunteer' ? '/volunteer/dashboard' : '/student/dashboard')}
+                                    className="w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50"
                                 >
                                     Dashboard
-                                </Link>
+                                </button>
                                 <button
                                     onClick={handleLogout}
                                     className="w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50"

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Facebook, Instagram, Twitter, Linkedin, Youtube } from 'lucide-react';
+import toast from 'react-hot-toast';
 import Logo from './Logo';
 
 const Footer = () => {
@@ -12,6 +13,7 @@ const Footer = () => {
         e.preventDefault();
         // In a real application, submit this to the newsletterSubscribers collection
         console.log({ email, phone, course });
+        toast.success('✅ Successfully subscribed to EduVista Newsletter!');
         setEmail('');
         setPhone('');
         setCourse('');
